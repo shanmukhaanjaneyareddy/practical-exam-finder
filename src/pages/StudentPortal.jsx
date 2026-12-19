@@ -139,6 +139,7 @@ export default function StudentPortal() {
         cacheBust: true,
         pixelRatio: 2,
         backgroundColor: '#eef2ff',
+        width: 900,
         style: {
           margin: '0',
           padding: '24px'
@@ -214,7 +215,7 @@ export default function StudentPortal() {
 
         {/* Result Area (Outer wrapper gives downloaded PNG a clean frame) */}
         {result && (
-          <div ref={cardRef} className="mt-8 rounded-3xl bg-gradient-to-br from-indigo-50 via-white to-blue-50 p-3 sm:p-5 shadow-xl border border-indigo-100/80 print:mt-0 print:p-0 print:bg-white print:shadow-none print:border-0 print:rounded-none">
+          <div className="mt-8 rounded-3xl bg-gradient-to-br from-indigo-50 via-white to-blue-50 p-3 sm:p-5 shadow-xl border border-indigo-100/80 print:mt-0 print:p-0 print:bg-white print:shadow-none print:border-0 print:rounded-none">
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm print:shadow-none print:border-slate-300 print:rounded-none">
               {/* Styled Banner Header */}
               <div className="bg-gradient-to-r from-indigo-950 via-indigo-900 to-blue-800 px-6 py-5 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left print:[print-color-adjust:exact] print:[-webkit-print-color-adjust:exact]">
@@ -338,6 +339,79 @@ export default function StudentPortal() {
                   {result.collegeName} ({result.isRaja ? '139' : '080'})
                 </span>
                 <span>Generated on {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Hidden Fixed-Width Desktop Card for Consistent Image Downloads */}
+        {result && (
+          <div style={{ position: 'fixed', left: '-9999px', top: 0, width: '900px', pointerEvents: 'none' }} aria-hidden="true">
+            <div ref={cardRef} className="rounded-3xl bg-gradient-to-br from-indigo-50 via-white to-blue-50 p-5 border border-indigo-100/80">
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                <div className="bg-gradient-to-r from-indigo-950 via-indigo-900 to-blue-800 px-6 py-5 flex items-center gap-4 text-left">
+                  <img
+                    src="/aditya-logo.webp"
+                    alt="Aditya Logo"
+                    className="h-14 w-auto bg-white rounded-xl p-1.5 shadow-md object-contain shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-blue-100">
+                      {result.collegeName} {result.isRaja ? '(139)' : '(080)'}
+                    </p>
+                    <h3 className="text-lg font-bold text-white mt-0.5 leading-snug">
+                      {result.title}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4 px-6 py-5 border-b border-slate-200 bg-indigo-50/30">
+                  <div>
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Hall Ticket Number</span>
+                    <p className="text-base font-bold text-slate-900 mt-0.5 tracking-wide">{result.ht}</p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Group</span>
+                    <p className="text-base font-bold text-indigo-700 mt-0.5">{result.group}</p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Total Subjects</span>
+                    <p className="text-base font-bold text-slate-900 mt-0.5">{result.records.length}</p>
+                  </div>
+                </div>
+
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-100 text-slate-600 text-xs uppercase tracking-wider">
+                    <tr>
+                      <th className="py-3.5 px-6 font-semibold">#</th>
+                      <th className="py-3.5 px-6 font-semibold">Practical Subject</th>
+                      <th className="py-3.5 px-6 font-semibold">Date</th>
+                      <th className="py-3.5 px-6 font-semibold">Timing</th>
+                      <th className="py-3.5 px-6 font-semibold">Batch</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {result.records.map((r, i) => (
+                      <tr key={r.id || i}>
+                        <td className="py-4 px-6 text-slate-500 font-medium">{i + 1}</td>
+                        <td className="py-4 px-6 font-semibold text-slate-900">{r.subject_display}</td>
+                        <td className="py-4 px-6 text-slate-700 whitespace-nowrap font-medium">{r.exam_date}</td>
+                        <td className="py-4 px-6 text-slate-700 whitespace-nowrap">{r.exam_time}</td>
+                        <td className="py-4 px-6">
+                          <span className="inline-block bg-indigo-100 text-indigo-800 font-semibold text-xs px-3 py-1 rounded-full">
+                            {r.batch}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="flex items-center justify-between gap-2 px-6 py-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
+                  <span className="font-semibold text-slate-600">
+                    {result.collegeName} ({result.isRaja ? '139' : '080'})
+                  </span>
+                  <span>Generated on {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                </div>
               </div>
             </div>
           </div>
