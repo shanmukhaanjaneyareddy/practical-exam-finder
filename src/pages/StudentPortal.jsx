@@ -324,8 +324,8 @@ export default function StudentPortal() {
               </div>
 
               {/* Summary Strip */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5 border-b border-slate-200 bg-indigo-50/30 print:bg-white">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+              <div className="flex flex-row items-center justify-between gap-3 sm:gap-4 px-4 sm:px-6 py-5 border-b border-slate-200 bg-indigo-50/30 print:bg-white">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 flex-1 min-w-0">
                   <div>
                     <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Hall Ticket Number</span>
                     <p className="text-base font-bold text-slate-900 mt-0.5 tracking-wide">{result.ht}</p>
