@@ -119,8 +119,16 @@ export default function StudentPortal() {
 
   function handleWhatsAppShare() {
     if (!result) return;
-    const text = `Practical Exam Schedule for ${result.ht} (${result.collegeName}):\n${getShareUrl()}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    const url = getShareUrl();
+    const text = `Practical Exam Schedule for ${result.ht} (${result.collegeName}):\n${url}`;
+    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+    const link = document.createElement('a');
+    link.href = waUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 
   async function handleDownloadImage() {
