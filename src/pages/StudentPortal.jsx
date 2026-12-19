@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
+import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '../lib/supabase';
 import { getCollegeName } from '../utils/excelParser';
 
@@ -117,18 +118,73 @@ export default function StudentPortal() {
     }
   }
 
-  function handleWhatsAppShare() {
-    if (!result) return;
+  async function handleWhatsAppShare() {
+    if (!result || !cardRef.current) return;
     const url = getShareUrl();
     const text = `Practical Exam Schedule for ${result.ht} (${result.collegeName}):\n${url}`;
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    const link = document.createElement('a');
-    link.href = waUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    try {
+      const dataUrl = await toPng(cardRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        width: 900,
+        backgroundColor: '#eef2ff',
+        style: { margin: '0', padding: '24px' },
+        filter: (node) => !node.classList?.contains('no-capture')
+      });
+
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const imageFile = new File([blob], `Practical_Schedule_${result.ht}.png`, {
+        type: 'image/png'
+      });
+
+      // 1. Mobile: use native share sheet to send PNG + link text together
+      if (isMobile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
+        await navigator.share({
+          files: [imageFile],
+          title: `Practical Schedule - ${result.ht}`,
+          text
+        });
+        return;
+      }
+
+      // 2. Desktop / WhatsApp Web: copy PNG to clipboard so user just presses Ctrl+V
+      let copiedToClipboard = false;
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          await navigator.clipboard.write([
+            new window.ClipboardItem({ 'image/png': blob })
+          ]);
+          copiedToClipboard = true;
+        } catch (_) {
+          copiedToClipboard = false;
+        }
+      }
+
+      // Fallback download if clipboard copy was blocked
+      if (!copiedToClipboard) {
+        const dl = document.createElement('a');
+        dl.href = dataUrl;
+        dl.download = `Practical_Schedule_${result.ht}.png`;
+        dl.click();
+      }
+
+      // Open WhatsApp Web directly on desktop, or app link on mobile
+      const waUrl = isMobile
+        ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
+        : `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        const waUrl = isMobile
+          ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
+          : `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
   }
 
   async function handleDownloadImage() {
@@ -268,18 +324,23 @@ export default function StudentPortal() {
               </div>
 
               {/* Summary Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 px-6 py-5 border-b border-slate-200 bg-indigo-50/30 print:bg-white">
-                <div>
-                  <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Hall Ticket Number</span>
-                  <p className="text-base font-bold text-slate-900 mt-0.5 tracking-wide">{result.ht}</p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5 border-b border-slate-200 bg-indigo-50/30 print:bg-white">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                  <div>
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Hall Ticket Number</span>
+                    <p className="text-base font-bold text-slate-900 mt-0.5 tracking-wide">{result.ht}</p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Group</span>
+                    <p className="text-base font-bold text-indigo-700 mt-0.5 print:text-slate-900">{result.group}</p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Total Subjects</span>
+                    <p className="text-base font-bold text-slate-900 mt-0.5">{result.records.length}</p>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Group</span>
-                  <p className="text-base font-bold text-indigo-700 mt-0.5 print:text-slate-900">{result.group}</p>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Total Subjects</span>
-                  <p className="text-base font-bold text-slate-900 mt-0.5">{result.records.length}</p>
+                <div className="flex flex-col items-center shrink-0 bg-white p-2 rounded-xl border border-slate-200 shadow-xs">
+                  <QRCodeSVG value={result.ht} size={96} level="M" />
                 </div>
               </div>
 
@@ -364,18 +425,23 @@ export default function StudentPortal() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4 px-6 py-5 border-b border-slate-200 bg-indigo-50/30">
-                  <div>
-                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Hall Ticket Number</span>
-                    <p className="text-base font-bold text-slate-900 mt-0.5 tracking-wide">{result.ht}</p>
+                <div className="flex items-center justify-between gap-6 px-6 py-5 border-b border-slate-200 bg-indigo-50/30">
+                  <div className="grid grid-cols-3 gap-4 flex-1">
+                    <div>
+                      <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Hall Ticket Number</span>
+                      <p className="text-base font-bold text-slate-900 mt-0.5 tracking-wide">{result.ht}</p>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Group</span>
+                      <p className="text-base font-bold text-indigo-700 mt-0.5">{result.group}</p>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Total Subjects</span>
+                      <p className="text-base font-bold text-slate-900 mt-0.5">{result.records.length}</p>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Group</span>
-                    <p className="text-base font-bold text-indigo-700 mt-0.5">{result.group}</p>
-                  </div>
-                  <div>
-                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Total Subjects</span>
-                    <p className="text-base font-bold text-slate-900 mt-0.5">{result.records.length}</p>
+                  <div className="flex flex-col items-center shrink-0 bg-white p-2 rounded-xl border border-slate-200">
+                    <QRCodeSVG value={result.ht} size={96} level="M" />
                   </div>
                 </div>
 
