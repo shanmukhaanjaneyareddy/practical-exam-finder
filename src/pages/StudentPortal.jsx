@@ -9,6 +9,7 @@ export default function StudentPortal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [showInstructions, setShowInstructions] = useState(false);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const cardRef = useRef(null);
@@ -312,7 +313,7 @@ export default function StudentPortal() {
                   onClick={handleWhatsAppShare}
                   className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition"
                 >
-                  Share on WhatsApp
+                  Share
                 </button>
                 <button
                   type="button"
@@ -320,6 +321,13 @@ export default function StudentPortal() {
                   className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition"
                 >
                   {copied ? 'Link Copied!' : 'Copy Direct Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowInstructions(true)}
+                  className="no-capture print:hidden ml-auto text-blue-600 hover:text-blue-800 hover:underline text-xs sm:text-sm font-semibold transition cursor-pointer"
+                >
+                  Instructions
                 </button>
               </div>
 
@@ -352,7 +360,7 @@ export default function StudentPortal() {
                       <p className="font-bold text-slate-900 text-sm leading-snug">
                         {i + 1}. {r.subject_display}
                       </p>
-                      <span className="shrink-0 bg-indigo-100 text-indigo-800 font-semibold text-[11px] px-2.5 py-0.5 rounded-full">
+                      <span className="shrink-0 bg-indigo-100 text-indigo-800 font-semibold text-[11px] px-2.5 py-0.5 rounded-full print:bg-indigo-100 print:text-indigo-800 print:border-0 batch-pill">
                         {r.batch}
                       </span>
                     </div>
@@ -384,7 +392,7 @@ export default function StudentPortal() {
                         <td className="py-4 px-6 text-slate-700 whitespace-nowrap font-medium">{r.exam_date}</td>
                         <td className="py-4 px-6 text-slate-700 whitespace-nowrap">{r.exam_time}</td>
                         <td className="py-4 px-6">
-                          <span className="inline-block bg-indigo-100 text-indigo-800 font-semibold text-xs px-3 py-1 rounded-full print:bg-transparent print:border print:border-slate-400 print:text-slate-900">
+                          <span className="inline-block bg-indigo-100 text-indigo-800 print:bg-indigo-100 print:text-indigo-800 font-semibold text-xs px-3 py-1 rounded-full print:bg-transparent print:border-0 print:text-slate-900 print:bg-indigo-100 print:text-indigo-800 print:border-0 batch-pill">
                             {r.batch}
                           </span>
                         </td>
@@ -392,6 +400,25 @@ export default function StudentPortal() {
                     ))}
                   </tbody>
                 </table>
+                {/* Instructions Footer (Visible on Print / PDF) */}
+                <div className="hidden print:block px-6 py-3 bg-white border-t border-slate-300">
+                  <p className="text-[11px] font-bold text-slate-800 mb-1.5">
+                    Every student must attend the practicals as per the timetable with the following:
+                  </p>
+                  <div className="grid grid-cols-2 border border-slate-400 rounded-md overflow-hidden text-[11px] text-slate-800">
+                    <div className="p-2.5 border-r border-slate-400 space-y-1">
+                      <div>1. Record</div>
+                      <div>2. No-Due Certificate</div>
+                      <div>3. Uniform</div>
+                      <div>4. ID Card</div>
+                    </div>
+                    <div className="p-2.5 space-y-1">
+                      <div>5. Shoes</div>
+                      <div>6. Clean Shave (for boys)</div>
+                      <div>7. Shirt Tucked In (for boys)</div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Clean Footer (visible in Downloaded Image & Print) */}
@@ -463,7 +490,7 @@ export default function StudentPortal() {
                         <td className="py-4 px-6 text-slate-700 whitespace-nowrap font-medium">{r.exam_date}</td>
                         <td className="py-4 px-6 text-slate-700 whitespace-nowrap">{r.exam_time}</td>
                         <td className="py-4 px-6">
-                          <span className="inline-block bg-indigo-100 text-indigo-800 font-semibold text-xs px-3 py-1 rounded-full">
+                          <span className="inline-block bg-indigo-100 text-indigo-800 print:bg-indigo-100 print:text-indigo-800 font-semibold text-xs px-3 py-1 rounded-full print:bg-indigo-100 print:text-indigo-800 print:border-0 batch-pill">
                             {r.batch}
                           </span>
                         </td>
@@ -471,6 +498,25 @@ export default function StudentPortal() {
                     ))}
                   </tbody>
                 </table>
+                {/* Instructions Footer (Visible on Downloaded / Shared Image) */}
+                <div className="px-6 py-3 bg-white border-t border-slate-300">
+                  <p className="text-[11px] font-bold text-slate-800 mb-1.5">
+                    Every student must attend the practicals as per the timetable with the following:
+                  </p>
+                  <div className="grid grid-cols-2 border border-slate-400 rounded-md overflow-hidden text-[11px] text-slate-800">
+                    <div className="p-2.5 border-r border-slate-400 space-y-1">
+                      <div>1. Record</div>
+                      <div>2. No-Due Certificate</div>
+                      <div>3. Uniform</div>
+                      <div>4. ID Card</div>
+                    </div>
+                    <div className="p-2.5 space-y-1">
+                      <div>5. Shoes</div>
+                      <div>6. Clean Shave (for boys)</div>
+                      <div>7. Shirt Tucked In (for boys)</div>
+                    </div>
+                  </div>
+                </div>
 
                 <div className="flex items-center justify-between gap-2 px-6 py-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
                   <span className="font-semibold text-slate-600">
@@ -479,6 +525,42 @@ export default function StudentPortal() {
                   <span>Generated on {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+        {/* Instructions Modal Popup */}
+        {showInstructions && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden"
+            onClick={() => setShowInstructions(false)}
+          >
+            <div
+              className="relative w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setShowInstructions(false)}
+                aria-label="Close instructions"
+                className="absolute top-3.5 right-3.5 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-lg cursor-pointer"
+              >
+                &times;
+              </button>
+              <h3 className="text-lg font-bold text-indigo-950 mb-2">
+                Instructions
+              </h3>
+              <p className="text-sm font-semibold text-slate-700 mb-3">
+                Every student must attend the practicals as per the timetable with the following:
+              </p>
+              <ol className="list-decimal list-inside space-y-1.5 text-sm text-slate-800">
+                <li>Record</li>
+                <li>No-Due Certificate</li>
+                <li>Uniform</li>
+                <li>ID Card</li>
+                <li>Shoes</li>
+                <li>Clean Shave (for boys)</li>
+                <li>Shirt Tucked In (for boys)</li>
+              </ol>
             </div>
           </div>
         )}
