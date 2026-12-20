@@ -576,18 +576,18 @@ export default function AdminDashboard() {
   async function handleUpdateCreds(e) {
     e.preventDefault();
     const { data, error } = await supabase
-      .from('admins')
+      .from('portal_admins')
       .update({ email: newEmail.trim(), password: newPassword })
       .eq('id', admin.id)
       .select()
-      .single();
+      .maybeSingle();
 
     if (!error && data) {
       setAdmin(data);
       localStorage.setItem('portal_admin_session', JSON.stringify(data));
       showStatus('Admin credentials updated successfully.', 'success');
     } else {
-      showStatus('Failed to update credentials.', 'error');
+      showStatus('Failed to update credentials: ' + (error?.message || 'Admin record not found.'), 'error');
     }
   }
 
