@@ -862,7 +862,7 @@ export default function AdminDashboard() {
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {filteredPreview.slice(previewPage * PREVIEW_PAGE_SIZE, (previewPage + 1) * PREVIEW_PAGE_SIZE).map((r, i) => (
-                      <tr key={r.id || i} className="hover:bg-slate-50">
+                      <tr key={`${r.id || ""}-${r.ht}-${r.subject_short}-${r.exam_date}-${r.batch}-${i}`} className="hover:bg-slate-50">
                         <td className="py-2 px-4 font-bold text-slate-900">{r.ht}</td>
                         <td className="py-2 px-4 text-slate-700">{r.student_group}</td>
                         <td className="py-2 px-4 text-slate-700">{r.subject_display}</td>
