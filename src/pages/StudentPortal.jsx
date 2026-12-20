@@ -60,20 +60,27 @@ export default function StudentPortal() {
       const best = Object.values(byDataset).sort((a, b) => b.maxScore - a.maxScore)[0];
       best.records.sort((a, b) => (a.exam_timestamp || 0) - (b.exam_timestamp || 0));
 
-      const collegeName = getCollegeName(queryHT);
-      const isRaja = collegeName === 'Raja Degree College';
-
-      let displayTitle = best.dataset.title.replace(
-        /ADITYA DEGREE COLLEGE/gi,
-        collegeName.toUpperCase()
-      );
-      if (isRaja) {
-        displayTitle = displayTitle.replace(/\(\s*080\s*\)/g, '(139)').replace(/\b080\b/g, '139');
+            const collegeCode = queryHT.slice(2, 5);
+      let collegeName = getCollegeName(queryHT);
+      const { data: codeRow } = await supabase
+        .from('college_codes')
+        .select('college_name, exam_title')
+        .eq('code', collegeCode)
+        .maybeSingle();
+      if (codeRow?.college_name) {
+        collegeName = codeRow.college_name;
       }
+      const isRaja = collegeCode === '139' || /raja/i.test(collegeName);
+
+      // Use the exact title from the uploaded dataset on the second line
+      // Line 2: use the exact title from the uploaded dataset untouched
+      const displayTitle = (codeRow?.exam_title || '').trim() || best.dataset.title;
+
 
       setResult({
         ht: queryHT,
         collegeName,
+        collegeCode,
         isRaja,
         title: displayTitle,
         group: [...new Set(best.records.map(r => r.student_group))].join(', '),
@@ -122,7 +129,8 @@ export default function StudentPortal() {
   async function handleWhatsAppShare() {
     if (!result || !cardRef.current) return;
     const url = getShareUrl();
-    const text = `Practical Exam Schedule for ${result.ht} (${result.collegeName}):\n${url}`;
+    const formattedCollege = result.collegeCode && !result.collegeName?.includes(`(${result.collegeCode})`) ? `${result.collegeCode && !String(result.collegeName || "").includes(`(${result.collegeCode})`) ? `${result.collegeName} (${result.collegeCode})` : result.collegeName}` : result.collegeName;
+    const text = `Practical Exam Schedule for ${result.ht} (${formattedCollege}):\n${url}`;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const waUrl = isMobile
       ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
@@ -231,7 +239,7 @@ export default function StudentPortal() {
             className="h-16 w-auto bg-white rounded-xl p-1.5 shadow-md object-contain"
           />
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">ADITYA DEGREE COLLEGE (AUTONOMOUS)</h1>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">ADITYA DEGREE COLLEGES</h1>
             <p className="text-blue-100 text-sm mt-0.5">
               Practical Examination Schedule Portal
             </p>
@@ -287,7 +295,7 @@ export default function StudentPortal() {
                 />
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-widest text-blue-100 print:text-white">
-                    {result.collegeName} {result.isRaja ? '(139)' : '(080)'}
+                    {result.collegeCode && !result.collegeName?.includes(`(${result.collegeCode})`) ? `${result.collegeCode && !String(result.collegeName || "").includes(`(${result.collegeCode})`) ? `${result.collegeName} (${result.collegeCode})` : result.collegeName}` : result.collegeName}
                   </p>
                   <h3 className="text-base md:text-lg font-bold text-white mt-0.5 leading-snug print:text-white">
                     {result.title}
@@ -428,7 +436,7 @@ export default function StudentPortal() {
               {/* Clean Footer (visible in Downloaded Image & Print) */}
               <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
                 <span className="font-semibold text-slate-600">
-                  {result.collegeName} ({result.isRaja ? '139' : '080'})
+                  {result.collegeCode && !result.collegeName?.includes(`(${result.collegeCode})`) ? `${result.collegeCode && !String(result.collegeName || "").includes(`(${result.collegeCode})`) ? `${result.collegeName} (${result.collegeCode})` : result.collegeName}` : result.collegeName}
                 </span>
                 <span>Generated on {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
               </div>
@@ -448,7 +456,7 @@ export default function StudentPortal() {
                   />
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-widest text-blue-100">
-                      {result.collegeName} {result.isRaja ? '(139)' : '(080)'}
+                      {result.collegeCode && !result.collegeName?.includes(`(${result.collegeCode})`) ? `${result.collegeCode && !String(result.collegeName || "").includes(`(${result.collegeCode})`) ? `${result.collegeName} (${result.collegeCode})` : result.collegeName}` : result.collegeName}
                     </p>
                     <h3 className="text-lg font-bold text-white mt-0.5 leading-snug">
                       {result.title}
@@ -524,7 +532,7 @@ export default function StudentPortal() {
 
                 <div className="flex items-center justify-between gap-2 px-6 py-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
                   <span className="font-semibold text-slate-600">
-                    {result.collegeName} ({result.isRaja ? '139' : '080'})
+                    {result.collegeCode && !result.collegeName?.includes(`(${result.collegeCode})`) ? `${result.collegeCode && !String(result.collegeName || "").includes(`(${result.collegeCode})`) ? `${result.collegeName} (${result.collegeCode})` : result.collegeName}` : result.collegeName}
                   </span>
                   <span>Generated on {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
                 </div>

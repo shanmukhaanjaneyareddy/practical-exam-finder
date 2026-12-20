@@ -18,6 +18,9 @@ export default function AdminDashboard() {
   const [editingDataset, setEditingDataset] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editFullForms, setEditFullForms] = useState({});
+  const [editCollegeCodes, setEditCollegeCodes] = useState([]);
+  const [editCollegeCodeMap, setEditCollegeCodeMap] = useState({});
+  const [editCollegeExamTitleMap, setEditCollegeExamTitleMap] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Replace existing dataset
@@ -40,9 +43,12 @@ export default function AdminDashboard() {
   // Admin credentials update
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [detectedCodes, setDetectedCodes] = useState([]);
+  const [collegeCodeMap, setCollegeCodeMap] = useState({});
+  const [collegeExamTitleMap, setCollegeExamTitleMap] = useState({});
 
   useEffect(() => {
-    const saved = sessionStorage.getItem('aditya_admin');
+    const saved = localStorage.getItem('portal_admin_session');
     if (!saved) {
       navigate('/admin-portal');
       return;
@@ -54,10 +60,100 @@ export default function AdminDashboard() {
     loadDatasets();
   }, [navigate]);
 
+  useEffect(() => {
+    if (!pendingUpload?.records?.length) {
+      setDetectedCodes([]);
+      setCollegeCodeMap({});
+      return;
+    }
+    const codes = [...new Set(
+      pendingUpload.records
+        .map((r) => String(r.ht || '').slice(2, 5))
+        .filter((c) => /^\d{3}$/.test(c))
+    )];
+    setDetectedCodes(codes);
+    (async () => {
+      if (codes.length === 0) return;
+      const { data } = await supabase
+        .from('college_codes')
+        .select('code, college_name, exam_title')
+        .in('code', codes);
+      const map = {};
+      const titleMap = {};
+      codes.forEach((c) => { map[c] = ''; titleMap[c] = pendingUpload.title || ''; });
+      (data || []).forEach((row) => {
+        if (row.code && row.college_name) map[row.code] = row.college_name;
+        if (row.code && row.exam_title) titleMap[row.code] = row.exam_title;
+      });
+      setCollegeCodeMap(map);
+      setCollegeExamTitleMap(titleMap);
+    })();
+  }, [pendingUpload]);
+
+      useEffect(() => {
+    if (!editingDataset?.id) {
+      setEditCollegeCodes([]);
+      setEditCollegeCodeMap({});
+      setEditCollegeExamTitleMap({});
+      return;
+    }
+    (async () => {
+      // Paginate through ALL rows in this dataset so no college code (like 139) is missed
+      const allCodesSet = new Set();
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: recs, error } = await supabase
+          .from('exam_records')
+          .select('hall_ticket')
+          .eq('dataset_id', editingDataset.id)
+          .range(from, from + pageSize - 1);
+
+        if (error || !recs || recs.length === 0) break;
+
+        for (const r of recs) {
+          const val = String(r.hall_ticket || '').trim();
+          const code = val.slice(2, 5);
+          if (/^\d{3}$/.test(code)) allCodesSet.add(code);
+        }
+        if (recs.length < pageSize) break;
+        from += pageSize;
+      }
+
+      // Also check any (XXX) code in title or file name
+      const titleMatches = `${editingDataset.title || ''} ${editingDataset.file_name || ''}`.match(/\((\d{3})\)/g) || [];
+      titleMatches.forEach((m) => allCodesSet.add(m.replace(/[^\d]/g, '')));
+
+      const allCodes = [...allCodesSet].sort();
+      setEditCollegeCodes(allCodes);
+
+      const map = {};
+      const titleMap = {};
+      allCodes.forEach((c) => {
+        map[c] = '';
+        titleMap[c] = editingDataset.title || '';
+      });
+
+      if (allCodes.length > 0) {
+        const { data: known } = await supabase
+          .from('college_codes')
+          .select('code, college_name, exam_title')
+          .in('code', allCodes);
+        (known || []).forEach((row) => {
+          if (row.code && row.college_name) map[row.code] = row.college_name;
+          if (row.code && row.exam_title) titleMap[row.code] = row.exam_title;
+        });
+      }
+      setEditCollegeCodeMap(map);
+      setEditCollegeExamTitleMap(titleMap);
+    })();
+  }, [editingDataset]);
+
   async function loadDatasets() {
     const { data } = await supabase
       .from('datasets')
       .select('*')
+      .eq('campus', (JSON.parse(localStorage.getItem('portal_admin_session') || '{}').campus || 'ADCRJY'))
       .order('created_at', { ascending: false });
     setDatasets(data || []);
     if (data && data.length > 0 && !previewDatasetId) {
@@ -112,11 +208,19 @@ export default function AdminDashboard() {
         if (upErr) throw upErr;
       }
 
+            for (const _c of detectedCodes) {
+        const _cName = (collegeCodeMap[_c] || '').trim();
+        if (_cName) {
+          await supabase.from('college_codes').upsert({ code: _c, college_name: _cName, exam_title: (collegeExamTitleMap[_c] || pendingUpload.title || '').trim() || null }, { onConflict: 'code' });
+        }
+      }
       const { data: ds, error: dsErr } = await supabase
         .from('datasets')
         .insert({
           file_name: pendingUpload.fileName,
           title: pendingUpload.title,
+          campus: (JSON.parse(localStorage.getItem('portal_admin_session') || '{}').campus || 'ADCRJY'),
+          admin_email: (JSON.parse(localStorage.getItem('portal_admin_session') || '{}').email || 'adityaadmin@aditya.ac.in'),
           latest_exam_date: pendingUpload.maxTimestamp,
           latest_date_display: pendingUpload.latestDateDisplay,
           uploaded_by: admin.email,
@@ -191,6 +295,19 @@ export default function AdminDashboard() {
     setSavingEdit(true);
     showStatus('Saving updated title and full forms...', 'info');
     try {
+      for (const _c of editCollegeCodes) {
+        const _cName = (editCollegeCodeMap[_c] || '').trim();
+        if (_cName) {
+          const { error: _codeErr } = await supabase
+            .from('college_codes')
+            .upsert({ code: _c, college_name: _cName, exam_title: (editCollegeExamTitleMap[_c] || editTitle || '').trim() || null }, { onConflict: 'code' });
+          if (_codeErr) {
+            console.error('college_codes upsert failed:', _codeErr);
+            alert('Failed to update college name for (' + _c + '): ' + _codeErr.message);
+            return;
+          }
+        }
+      }
       const { error: dsErr } = await supabase
         .from('datasets')
         .update({
@@ -467,7 +584,7 @@ export default function AdminDashboard() {
 
     if (!error && data) {
       setAdmin(data);
-      sessionStorage.setItem('aditya_admin', JSON.stringify(data));
+      localStorage.setItem('portal_admin_session', JSON.stringify(data));
       showStatus('Admin credentials updated successfully.', 'success');
     } else {
       showStatus('Failed to update credentials.', 'error');
@@ -475,7 +592,7 @@ export default function AdminDashboard() {
   }
 
   function logout() {
-    sessionStorage.removeItem('aditya_admin');
+    localStorage.removeItem('portal_admin_session');
     navigate('/admin-portal');
   }
 
@@ -568,6 +685,50 @@ export default function AdminDashboard() {
                     {publishing ? 'Publishing...' : 'Publish Dataset'}
                   </button>
                 </div>
+              </div>
+
+              {/* Editable Dataset Title & College Name(s) */}
+              <div className="mb-4 space-y-3 bg-indigo-50/60 p-3.5 rounded-xl border border-indigo-100">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Dataset Title (displayed on line 2 of student result)
+                  </label>
+                  <input
+                    type="text"
+                    value={pendingUpload.title || ''}
+                    onChange={(e) => setPendingUpload({ ...pendingUpload, title: e.target.value })}
+                    placeholder="Enter dataset title"
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+                {detectedCodes.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {detectedCodes.map((code) => (
+                      <div key={code}>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          College Name for Code ({code})
+                        </label>
+                        <input
+                          type="text"
+                          value={collegeCodeMap[code] || ''}
+                          onChange={(e) => setCollegeCodeMap((prev) => ({ ...prev, [code]: e.target.value }))}
+                          placeholder={`Enter college name for (${code})`}
+                          className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none mb-2"
+                        />
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Exam Title for Code ({code})
+                        </label>
+                        <input
+                          type="text"
+                          value={collegeExamTitleMap[code] ?? ''}
+                          onChange={(e) => setCollegeExamTitleMap((prev) => ({ ...prev, [code]: e.target.value }))}
+                          placeholder={`Enter exam title for (${code})`}
+                          className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-1">
@@ -682,15 +843,35 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Exam Title</label>
-              <input
-                type="text"
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+            
+              {editCollegeCodes.length > 0 && (
+                <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {editCollegeCodes.map((code) => (
+                    <div key={code}>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        College Name ({code})
+                      </label>
+                      <input
+                        type="text"
+                        value={editCollegeCodeMap[code] ?? ''}
+                        onChange={(e) => setEditCollegeCodeMap((prev) => ({ ...prev, [code]: e.target.value }))}
+                        placeholder={`Enter college name for (${code})`}
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none mb-2"
+                      />
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Exam Title ({code})
+                      </label>
+                      <input
+                        type="text"
+                        value={editCollegeExamTitleMap[code] ?? ''}
+                        onChange={(e) => setEditCollegeExamTitleMap((prev) => ({ ...prev, [code]: e.target.value }))}
+                        placeholder={`Enter exam title for (${code})`}
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-1">
               {Object.keys(editFullForms).sort().map((sf) => (

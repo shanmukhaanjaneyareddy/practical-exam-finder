@@ -10,43 +10,26 @@ export default function AdminLogin() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  async function handleLogin(e) {
+    async function handleLogin(e) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const cleanEmail = email.trim().toLowerCase();
-      const cleanPass = password.trim();
+      const { data: admin, error: qErr } = await supabase
+        .from('portal_admins')
+        .select('*')
+        .eq('email', email.trim().toLowerCase())
+        .eq('password', password.trim())
+        .maybeSingle();
 
-      const { data, error: dbErr } = await supabase
-        .from('admins')
-        .select('*');
-
-      if (dbErr) {
-        setError(`Supabase error: ${dbErr.message} (code: ${dbErr.code || 'none'})`);
+      if (qErr || !admin) {
+        setError(qErr ? qErr.message : 'Invalid Admin ID or Password');
         return;
       }
-
-      if (!data || data.length === 0) {
-        setError('Supabase returned 0 rows from admins table (RLS may still be blocking SELECT).');
-        return;
-      }
-
-      const match = data.find(
-        (row) =>
-          String(row.email || '').trim().toLowerCase() === cleanEmail &&
-          String(row.password || '').trim() === cleanPass
-      );
-
-      if (!match) {
-        setError(`No match for "${cleanEmail}". Found ${data.length} admin row(s) in DB. Check spelling/case of password.`);
-        return;
-      }
-
-      sessionStorage.setItem('aditya_admin', JSON.stringify(match));
-      navigate('/admin-portal/dashboard');
+      localStorage.setItem('portal_admin_session', JSON.stringify(admin));
+      navigate(admin.role === 'super_admin' ? '/super-admin' : '/admin-portal/dashboard');
     } catch (err) {
-      setError(`Unexpected error: ${err.message}`);
+      setError(err.message || 'Login failed');
     } finally {
       setLoading(false);
     }
