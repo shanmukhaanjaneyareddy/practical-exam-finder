@@ -124,6 +124,15 @@ export default function StudentPortal() {
     const url = getShareUrl();
     const text = `Practical Exam Schedule for ${result.ht} (${result.collegeName}):\n${url}`;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const waUrl = isMobile
+      ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
+      : `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+
+    // Open WhatsApp Web immediately on desktop so browser popup blockers don't block it after await
+    let waWindow = null;
+    if (!isMobile) {
+      waWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
 
     try {
       const dataUrl = await toPng(cardRef.current, {
@@ -141,7 +150,7 @@ export default function StudentPortal() {
         type: 'image/png'
       });
 
-      // 1. Mobile: use native share sheet to send PNG + link text together
+      // Mobile: native share sheet with PNG + link
       if (isMobile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
         await navigator.share({
           files: [imageFile],
@@ -151,7 +160,7 @@ export default function StudentPortal() {
         return;
       }
 
-      // 2. Desktop / WhatsApp Web: copy PNG to clipboard so user just presses Ctrl+V
+      // Desktop: copy PNG to clipboard so user can press Ctrl+V in WhatsApp Web
       let copiedToClipboard = false;
       if (navigator.clipboard && window.ClipboardItem) {
         try {
@@ -172,17 +181,14 @@ export default function StudentPortal() {
         dl.click();
       }
 
-      // Open WhatsApp Web directly on desktop, or app link on mobile
-      const waUrl = isMobile
-        ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
-        : `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      // If mobile didn't support native file share, open WhatsApp link
+      if (isMobile) {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      } else if (!waWindow) {
+        window.location.href = waUrl;
+      }
     } catch (err) {
-      if (err?.name !== 'AbortError') {
-        const waUrl = isMobile
-          ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
-          : `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+      if (err?.name !== 'AbortError' && isMobile) {
         window.open(waUrl, '_blank', 'noopener,noreferrer');
       }
     }
@@ -225,9 +231,7 @@ export default function StudentPortal() {
             className="h-16 w-auto bg-white rounded-xl p-1.5 shadow-md object-contain"
           />
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-              {result ? result.collegeName : 'Aditya Degree Colleges'}
-            </h1>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">ADITYA DEGREE COLLEGE (AUTONOMOUS)</h1>
             <p className="text-blue-100 text-sm mt-0.5">
               Practical Examination Schedule Portal
             </p>
